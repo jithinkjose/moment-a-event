@@ -1,0 +1,47 @@
+version: "3.9"
+
+# Extends the base compose for local development.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+#
+# Changes vs. production:
+#  - MongoDB exposed on localhost:27017
+#  - Backend runs with tsx watch (hot-reload) via bind-mount
+#  - Frontend runs Vite dev server (hot-reload) via bind-mount
+#  - No nginx — Vite serves directly on port 5173
+
+services:
+  mongo:
+    ports:
+      - "27017:27017"
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: builder
+    command: ["node", "node_modules/.bin/tsx", "watch", "src/server.ts"]
+    working_dir: /app/backend
+    volumes:
+      - ./backend/src:/app/backend/src:ro
+      - ./shared/src:/app/shared/src:ro
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://mongo:27017/moment-a-event
+      FRONTEND_URL: http://localhost:5173
+    ports:
+      - "5000:5000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      target: builder
+    command: ["node", "node_modules/.bin/vite", "--host", "0.0.0.0"]
+    working_dir: /app/frontend
+    volumes:
+      - ./frontend/src:/app/frontend/src:ro
+      - ./shared/src:/app/shared/src:ro
+    environment:
+      VITE_API_URL: http://localhost:5000/api/v1
+    ports:
+      - "5173:5173"
